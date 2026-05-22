@@ -1,0 +1,17 @@
+docs
+output*
+render*
+
+# python & cache
+*.pyc
+__pycache__
+venv
+.env
+.pytest_cache
+.DS_Store
+
+#Extras
+scripts
+tests
+shoes_data
+scratch
