@@ -18,6 +18,7 @@ from src.colorway.extractor import extract_colorway
 from src.llm.chain import run_chain
 from src.pdf.cover import CoverData, build_cover_pdf
 from src.pdf.sketches import SketchesData, build_sketches_pdf
+from src.pdf.component_map import ComponentMapData, build_component_map_pdf
 from src.pdf.technical import TechnicalDrawingData, build_technical_pdf
 from src.pdf.materials import MaterialsData, MaterialRow, build_materials_pdf
 from src.pdf.measurements import MeasurementsData, build_measurements_pdf
@@ -136,45 +137,6 @@ def main() -> None:
     # 6. Build PDFs
     print("[6/7] Building TechPack PDFs...")
 
-    # Cover
-    cover_data = CoverData(
-        model_name=model_name,
-        date=run_date,
-        source_file=glb_path.name,
-        render_paths=render_paths,
-        sections=[
-            "Cover / Summary  ·  P.1",
-            "Multi-view Render Sheet  ·  P.2–3",
-            "Technical Drawing + Callouts  ·  P.4",
-            "BOM + Materials Sheet  ·  P.5",
-            "Measurement Specification Sheet  ·  P.6",
-            "Manufacturing Notes / QA / Assumptions  ·  P.7–8",
-        ],
-    )
-    p_cover = build_cover_pdf(cover_data, output_dir / "01_cover.pdf")
-
-    # Sketches
-    sketches_data = SketchesData(
-        model_name=model_name,
-        date=run_date,
-        side_render_path=side_render_path,
-        top_render_path=top_render_path,
-        render_paths=render_paths,
-    )
-    p_sketches = build_sketches_pdf(sketches_data, output_dir / "02_sketches.pdf")
-
-    # Technical drawing + dimension overlays
-    tech_data = TechnicalDrawingData(
-        model_name=model_name,
-        date=run_date,
-        dims=dims,
-        side_render_path=side_render_path,
-        top_render_path=top_render_path,
-        bottom_render_path=bottom_render_path,
-    )
-    p_technical = build_technical_pdf(tech_data, output_dir / "03_technical_drawings.pdf")
-
-    # Materials
     mat_rows = []
     if colorway:
         for comp, zc in colorway.zones.items():
@@ -191,8 +153,59 @@ def main() -> None:
                 confidence=zc.confidence,
                 detection_method=zc.detection_method,
             ))
+
+    # Cover
+    cover_data = CoverData(
+        model_name=model_name,
+        date=run_date,
+        source_file=glb_path.name,
+        render_paths=render_paths,
+        sections=[
+            "Cover / Summary  ·  P.1",
+            "Multi-view Render Sheet  ·  P.2–3",
+            "Component Map + Material Basis  ·  P.4",
+            "Measurement Callout Specification  ·  P.5",
+            "BOM + Materials Sheet  ·  P.6",
+            "Measurement Specification Sheet  ·  P.7",
+            "Manufacturing Notes / QA / Assumptions  ·  P.8",
+        ],
+    )
+    p_cover = build_cover_pdf(cover_data, output_dir / "01_cover.pdf")
+
+    # Sketches
+    sketches_data = SketchesData(
+        model_name=model_name,
+        date=run_date,
+        side_render_path=side_render_path,
+        top_render_path=top_render_path,
+        render_paths=render_paths,
+    )
+    p_sketches = build_sketches_pdf(sketches_data, output_dir / "02_sketches.pdf")
+
+    # Component map
+    component_map_data = ComponentMapData(
+        model_name=model_name,
+        date=run_date,
+        rows=mat_rows,
+        side_render_path=side_render_path,
+        top_render_path=top_render_path,
+    )
+    p_component_map = build_component_map_pdf(component_map_data, output_dir / "03_component_map.pdf")
+
+    # Technical drawing + dimension overlays
+    tech_data = TechnicalDrawingData(
+        model_name=model_name,
+        date=run_date,
+        dims=dims,
+        side_render_path=side_render_path,
+        top_render_path=top_render_path,
+        bottom_render_path=bottom_render_path,
+    )
+    p_technical = build_technical_pdf(tech_data, output_dir / "04_technical_drawings.pdf")
+
+    # Materials
     mat_data = MaterialsData(model_name=model_name, date=run_date, rows=mat_rows)
-    p_materials = build_materials_pdf(mat_data, output_dir / "04_materials_bom.pdf")
+    p_materials = build_materials_pdf(mat_data, output_dir / "05_materials_bom.pdf")
 
     # Measurements
     meas_data = MeasurementsData(
@@ -202,14 +215,14 @@ def main() -> None:
         side_render_path=side_render_path,
         top_render_path=top_render_path,
     )
-    p_measurements = build_measurements_pdf(meas_data, output_dir / "05_measurements.pdf")
+    p_measurements = build_measurements_pdf(meas_data, output_dir / "06_measurements.pdf")
 
     # Manufacturing specs
-    p_mfg = build_manufacturing_pdf(mfg, model_name, run_date, output_dir / "06_manufacturing.pdf")
+    p_mfg = build_manufacturing_pdf(mfg, model_name, run_date, output_dir / "07_manufacturing.pdf")
 
     # Merge
     complete = merge_pdfs(
-        [p_cover, p_sketches, p_technical, p_materials, p_measurements, p_mfg],
+        [p_cover, p_sketches, p_component_map, p_technical, p_materials, p_measurements, p_mfg],
         output_dir / "00_TECHPACK_COMPLETE.pdf",
     )
 

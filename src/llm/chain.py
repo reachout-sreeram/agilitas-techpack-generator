@@ -53,6 +53,11 @@ def _fallback_notes(model_name: str, component_list: list[str], dims: dict, colo
         f"- Heel height: {_display_dim(dims.get('heel_height_mm'))}",
         f"- Sole thickness: {_display_dim(dims.get('sole_thickness_mm'))}",
         "- Values are mesh-derived and should be checked against last size, outsole mold, and physical sample before production release.",
+        "",
+        "Assumptions:",
+        "- Source GLB exterior geometry is treated as the analyzed sample state.",
+        "- Component names are deterministic zone labels, not supplier-confirmed pattern names.",
+        "- PBR texture and material factors are used as visual clues only.",
     ]
 
     qa_lines = [

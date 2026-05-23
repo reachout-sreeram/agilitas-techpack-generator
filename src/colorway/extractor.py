@@ -61,16 +61,16 @@ def _component_material(label: str, roughness: float, has_normal_map: bool, meta
     if metallic > 0.5 or "metal" in clue or "hardware" in clue:
         return "metal hardware", "high"
     if any(token in clue for token in ("outsole", "tread", "rubber")):
-        return "rubber", "high"
+        return "textured rubber outsole", "high"
     if any(token in clue for token in ("midsole", "foam", "eva")):
-        return "EVA foam / foam", "high"
+        return "cold pressed EVA foam", "high"
     if any(token in clue for token in ("tongue", "vamp", "quarter", "mesh", "upper", "collar")):
-        material = "textile mesh" if has_normal_map or roughness >= 0.55 else "synthetic textile"
+        material = "breathable polyester mesh" if has_normal_map or roughness >= 0.55 else "synthetic textile upper"
         return material, "medium"
     if any(token in clue for token in ("eyestay", "overlay", "counter", "toe_cap", "toe", "heel_counter")):
-        material = "TPU / synthetic reinforcement" if roughness < 0.5 else "synthetic leather / reinforcement"
+        material = "matte TPU reinforcement" if roughness < 0.5 else "synthetic pebble-grain leather reinforcement"
         return material, "medium"
-    return "unknown synthetic/textile", "low"
+    return "unknown synthetic or textile", "low"
 
 
 def _infer_material(roughness: float, has_normal_map: bool, metallic: float) -> str:

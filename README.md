@@ -31,10 +31,11 @@ output/
 ├── 00_TECHPACK_COMPLETE.pdf   ← all sections merged
 ├── 01_cover.pdf
 ├── 02_sketches.pdf
-├── 03_technical_drawings.pdf
-├── 04_materials_bom.pdf
-├── 05_measurements.pdf
-└── 06_manufacturing.pdf
+├── 03_component_map.pdf
+├── 04_technical_drawings.pdf
+├── 05_materials_bom.pdf
+├── 06_measurements.pdf
+└── 07_manufacturing.pdf
 ```
 
 **Expected runtime:** ~90–120 seconds on CPU (no GPU required).
@@ -54,9 +55,9 @@ python -m pytest tests/ -v
 ## Capabilities
 
 - **Cap 1** Multi-view rendering with Playwright/model-viewer PBR screenshots
-- **Cap 2** Mesh geometry analysis, measurement specs, confidence, methods, and sanity checks
-- **Cap 3** Component-first BOM with material heuristics, colorway extraction, swatches, and Pantone TCX approximation
-- **Cap 4** 2D technical drawing sheets using existing rendered views plus dimension callout overlays
+- **Cap 2** Mesh geometry analysis, standardized measurement callouts, confidence, methods, and sanity checks
+- **Cap 3** Component map plus component-first BOM with material heuristics, colorway extraction, texture crops, and Pantone TCX approximation
+- **Cap 4** 2D technical specification sheets using desaturated rendered views plus numbered dimension callouts
 - **Cap 5** Manufacturing notes, QA checklist, assumptions, deterministic fallback, and optional grounded LLM generation
 
 ## Assumptions and Limitations

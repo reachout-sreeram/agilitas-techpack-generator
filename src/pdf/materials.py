@@ -42,6 +42,29 @@ class MaterialsData:
     rows: list[MaterialRow] = field(default_factory=list)
 
 
+def _composition_text(material: str) -> str:
+    m = material.lower()
+    if "rubber" in m:
+        return "Abrasion rubber compound"
+    if "eva" in m or "foam" in m:
+        return "Compression-molded foam carrier"
+    if "mesh" in m:
+        return "Polyester mesh textile"
+    if "pebble" in m or "synthetic leather" in m:
+        return "PU synthetic leather, thickness TBD"
+    if "tpu" in m:
+        return "TPU film/overlay"
+    if "metal" in m:
+        return "Metal hardware, plating TBD"
+    return "Synthetic/textile composition to verify"
+
+
+def _finish_text(row: MaterialRow) -> str:
+    finish = row.finish_hint or "finish TBD"
+    texture = "raised texture activity" if "normal map" in row.texture_hint.lower() else row.texture_hint
+    return f"{finish}<br/><font size='6'>{texture}</font>" if texture else finish
+
+
 def build_materials_pdf(data: MaterialsData, out_path: Path) -> Path:
     doc = SimpleDocTemplate(
         str(out_path), pagesize=A4,
@@ -49,7 +72,7 @@ def build_materials_pdf(data: MaterialsData, out_path: Path) -> Path:
         topMargin=T_MARGIN + 4*mm, bottomMargin=B_MARGIN,
     )
     on_page = partial(header_footer, model_name=data.model_name, run_date=data.date)
-    body = ParagraphStyle("body", fontName="Helvetica", fontSize=8.5)
+    body = ParagraphStyle("body", fontName="Helvetica", fontSize=6.5, leading=7.8)
     story = []
 
     story.append(colored_header_table("BOM + MATERIALS"))
@@ -60,10 +83,10 @@ def build_materials_pdf(data: MaterialsData, out_path: Path) -> Path:
     ))
     story.append(Spacer(1, 3*mm))
 
-    hdr = [["Swatch", "Component / Source", "Inferred Material", "Color / Finish", "Confidence / Method"]]
+    hdr = [["Preview", "Component", "Material / Composition", "Finish", "Color", "Confidence / Method"]]
     table_rows = hdr[:]
     for row in data.rows:
-        swatch_w = 15*mm
+        swatch_w = 10*mm
         if row.swatch_path and row.swatch_path.exists():
             swatch = RLImage(str(row.swatch_path), width=swatch_w, height=swatch_w, kind="proportional")
         else:
@@ -71,20 +94,22 @@ def build_materials_pdf(data: MaterialsData, out_path: Path) -> Path:
                                textColor=BRAND_DARK))
         rgb_text = f"RGB {row.rgb}" if row.rgb else ""
         color_info = Paragraph(
-            f"<b>{row.pantone}</b><br/><font size='7'>{row.hex_color} {rgb_text}</font>"
-            + (f"<br/><font size='7'>{row.finish_hint}</font>" if row.finish_hint else "")
-            + (f"<br/><font size='7'>{row.texture_hint}</font>" if row.texture_hint else ""),
+            f"<b>{row.pantone}</b><br/><font size='7'>{row.hex_color}</font><br/><font size='7'>{rgb_text}</font>",
             body,
         )
         source = Paragraph(f"<b>{row.component}</b><br/><font size='7'>mesh clue: {row.source_clue or 'zone heuristic'}</font>", body)
-        method = Paragraph(f"<b>{row.confidence}</b><br/><font size='7'>{row.detection_method}</font>", body)
-        table_rows.append([swatch, source, row.composition, color_info, method])
+        material = Paragraph(f"<b>{row.composition}</b><br/><font size='7'>{_composition_text(row.composition)}</font>", body)
+        finish = Paragraph(_finish_text(row), body)
+        method = Paragraph(f"<b>{row.confidence.title()}</b><br/><font size='6'>Zone + UV + PBR</font>", body)
+        table_rows.append([swatch, source, material, finish, color_info, method])
 
-    t = Table(table_rows, colWidths=[18*mm, 35*mm, 38*mm, 43*mm, 36*mm], repeatRows=1)
+    t = Table(table_rows, colWidths=[17*mm, 30*mm, 43*mm, 29*mm, 31*mm, 20*mm], repeatRows=1)
     t.setStyle(TableStyle(HDR_STYLE + [
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("ALIGN",  (0, 0), (0,  -1), "CENTER"),
-        ("FONTSIZE", (0, 0), (-1, -1), 7.2),
+        ("FONTSIZE", (0, 0), (-1, -1), 6.5),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
     story.append(t)
 

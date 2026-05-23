@@ -7,7 +7,7 @@ from reportlab.lib.units import mm
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, HRFlowable,
+    SimpleDocTemplate, Paragraph, Spacer, HRFlowable, Table, TableStyle,
 )
 
 from src.pdf.base import (
@@ -26,9 +26,9 @@ def build_manufacturing_pdf(data: ManufacturingData, model_name: str, date: str,
     )
     on_page = partial(header_footer, model_name=model_name, run_date=date)
 
-    body   = ParagraphStyle("body", fontName="Helvetica", fontSize=9, leading=14, spaceAfter=3)
-    head   = ParagraphStyle("head", fontName="Helvetica-Bold", fontSize=10, spaceBefore=6, spaceAfter=3, textColor=BRAND_DARK)
-    note   = ParagraphStyle("note", fontName="Helvetica-Oblique", fontSize=7.5, textColor=MID_GRAY)
+    body   = ParagraphStyle("body", fontName="Helvetica", fontSize=7.7, leading=9.4, spaceAfter=0)
+    head   = ParagraphStyle("head", fontName="Helvetica-Bold", fontSize=9.2, spaceBefore=3, spaceAfter=1, textColor=BRAND_DARK)
+    note   = ParagraphStyle("note", fontName="Helvetica-Oblique", fontSize=7, leading=9, textColor=MID_GRAY)
     mono   = ParagraphStyle("mono", fontName="Courier", fontSize=8, leading=11)
 
     story = []
@@ -47,28 +47,39 @@ def build_manufacturing_pdf(data: ManufacturingData, model_name: str, date: str,
         )
     story.append(Paragraph(intro, note))
 
-    story.append(Spacer(1, 3*mm))
-    story.append(HRFlowable(width="100%", thickness=0.5, color=MID_GRAY))
+    story.append(Spacer(1, 2*mm))
+    story.append(HRFlowable(width="100%", thickness=0.35, color=MID_GRAY))
 
     for section_title, text in [
-        ("Bill of Materials", data.bom_text),
-        ("Assembly & Stitching Specifications", data.assembly_text),
-        ("Quality Assurance Criteria", data.qa_text),
+        ("Material + Component Basis", data.bom_text),
+        ("Construction Notes / Measurement Caveats / Assumptions", data.assembly_text),
+        ("QA Checklist / Manual Review Required", data.qa_text),
     ]:
-        story.append(Spacer(1, 4*mm))
+        story.append(Spacer(1, 2*mm))
         story.append(Paragraph(section_title, head))
         story.append(HRFlowable(width="100%", thickness=0.3, color=MID_GRAY))
-        story.append(Spacer(1, 2*mm))
+        story.append(Spacer(1, 1*mm))
         for line in text.split("\n"):
             line = line.rstrip()
             if not line:
-                story.append(Spacer(1, 2*mm))
+                story.append(Spacer(1, 1*mm))
             elif line.startswith("## ") or line.startswith("# "):
                 story.append(Paragraph(line.lstrip("# "), head))
             elif line.startswith("| "):
                 story.append(Paragraph(line, mono))
             elif line.startswith("- ") or line.startswith("* "):
-                story.append(Paragraph(f"• {line[2:]}", body))
+                bullet = Table(
+                    [[Paragraph("[ ]", ParagraphStyle("box", fontName="Helvetica", fontSize=7.5)), Paragraph(line[2:], body)]],
+                    colWidths=[6*mm, CONTENT_W - 6*mm],
+                )
+                bullet.setStyle(TableStyle([
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                    ("TOPPADDING", (0, 0), (-1, -1), 0),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+                ]))
+                story.append(bullet)
             elif len(line) > 1 and line[0].isdigit() and line[1:3] in (". ", ") "):
                 story.append(Paragraph(line, body))
             else:

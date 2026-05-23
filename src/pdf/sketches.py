@@ -14,7 +14,7 @@ from reportlab.platypus import (
 
 from src.pdf.base import (
     CONTENT_W, L_MARGIN, R_MARGIN, B_MARGIN, T_MARGIN,
-    BRAND_DARK, WHITE, LIGHT_GRAY, MID_GRAY, BRAND_RED,
+    BRAND_DARK, WHITE, LIGHT_GRAY, MID_GRAY, BRAND_RED, DARK_GRAY,
     header_footer, colored_header_table, placeholder_box,
 )
 
@@ -62,6 +62,15 @@ def _img_or_placeholder(path: Optional[Path], w: float, h: float, label: str):
         "ph", fontName="Helvetica", fontSize=8, textColor=MID_GRAY))
 
 
+def _labeled_image(path: Optional[Path], label: str, w: float, h: float):
+    label_style = ParagraphStyle("view_label", fontName="Helvetica-Bold", fontSize=7.5, alignment=1, textColor=BRAND_DARK)
+    return Table(
+        [[_img_or_placeholder(path, w, h, label)], [Paragraph(label, label_style)]],
+        colWidths=[w],
+        rowHeights=[h, 6 * mm],
+    )
+
+
 def build_sketches_pdf(data: SketchesData, out_path: Path) -> Path:
     doc = SimpleDocTemplate(
         str(out_path), pagesize=A4,
@@ -71,92 +80,70 @@ def build_sketches_pdf(data: SketchesData, out_path: Path) -> Path:
     on_page = partial(header_footer, model_name=data.model_name, run_date=data.date)
     story = []
 
-    # --- Page 1: Labeled callout drawings ---
-    story.append(colored_header_table("PBR VIEWS — Overview"))
+    # --- Page 1: Intentional render overview ---
+    story.append(colored_header_table("MULTI-VIEW RENDER SHEET"))
     story.append(Spacer(1, 3*mm))
 
-    img_w = (CONTENT_W - 4*mm) / 2
-    img_h = 130*mm
+    hero_path = data.render_paths[0] if data.render_paths else data.side_render_path
+    hero = _labeled_image(hero_path, "3/4 Perspective", CONTENT_W, 96 * mm)
+    story.append(hero)
+    story.append(Spacer(1, 3 * mm))
 
-    side_img = _img_or_placeholder(data.side_render_path, img_w, img_h, "Side View")
-    top_img  = _img_or_placeholder(data.top_render_path,  img_w, img_h, "Top View")
+    img_w = (CONTENT_W - 6*mm) / 3
+    img_h = 53*mm
+    path_by_name = {p.stem.replace("render_", ""): p for p in data.render_paths}
 
     views_table = Table(
-        [[Paragraph("<b>Side view</b>", ParagraphStyle("hd", fontName="Helvetica-Bold", fontSize=9)),
-          Paragraph("<b>Top view</b>",  ParagraphStyle("hd", fontName="Helvetica-Bold", fontSize=9))],
-         [side_img, top_img]],
-        colWidths=[img_w + 2*mm, img_w + 2*mm],
+        [[
+            _labeled_image(path_by_name.get("lateral", data.side_render_path), "Lateral", img_w, img_h),
+            _labeled_image(path_by_name.get("medial"), "Medial", img_w, img_h),
+            _labeled_image(path_by_name.get("top", data.top_render_path), "Top", img_w, img_h),
+        ],
+        [
+            _labeled_image(path_by_name.get("front"), "Front", img_w, img_h),
+            _labeled_image(path_by_name.get("rear"), "Back / Heel", img_w, img_h),
+            _labeled_image(path_by_name.get("bottom"), "Outsole", img_w, img_h),
+        ]],
+        colWidths=[img_w + 2*mm] * 3,
     )
     views_table.setStyle(TableStyle([
         ("ALIGN",   (0, 0), (-1, -1), "CENTER"),
-        ("VALIGN",  (0, 0), (-1, -1), "TOP"),
-        ("BOX",     (0, 0), (-1, -1), 0.5, MID_GRAY),
-        ("INNERGRID",(0, 0), (-1, -1), 0.3, MID_GRAY),
-        ("TOPPADDING",    (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("BACKGROUND", (0, 0), (-1, 0), LIGHT_GRAY),
+        ("VALIGN",  (0, 0), (-1, -1), "MIDDLE"),
+        ("GRID",    (0, 0), (-1, -1), 0.25, MID_GRAY),
+        ("TOPPADDING",    (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
     story.append(views_table)
-
-    # Callout legend below sketches
-    story.append(Spacer(1, 4*mm))
-    callout_rows = [["#", "Dimension Key", "#", "Dimension Key"]]
-    callouts = data.side_callouts
-    for i in range(0, len(callouts), 2):
-        row = [str(callouts[i].number), callouts[i].label]
-        if i + 1 < len(callouts):
-            row += [str(callouts[i+1].number), callouts[i+1].label]
-        else:
-            row += ["", ""]
-        callout_rows.append(row)
-
-    callout_table = Table(callout_rows, colWidths=[8*mm, 77*mm, 8*mm, 77*mm])
-    callout_table.setStyle(TableStyle([
-        ("BACKGROUND",   (0, 0), (-1, 0), BRAND_DARK),
-        ("TEXTCOLOR",    (0, 0), (-1, 0), WHITE),
-        ("FONTNAME",     (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("FONTSIZE",     (0, 0), (-1, -1), 8.5),
-        ("ROWBACKGROUNDS",(0,1),(-1,-1), [LIGHT_GRAY, WHITE]),
-        ("GRID",         (0, 0), (-1, -1), 0.3, MID_GRAY),
-        ("TOPPADDING",   (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING",(0, 0), (-1, -1), 4),
-    ]))
-    story.append(callout_table)
 
     from reportlab.platypus import PageBreak
     story.append(PageBreak())
 
-    # --- Page 2: Realistic renders grid ---
-    story.append(colored_header_table("PBR VIEWS — Multi-View Grid"))
+    # --- Page 2: Detail and extraction context ---
+    story.append(colored_header_table("RENDER DETAILS + EXTRACTION CONTEXT"))
     story.append(Spacer(1, 3*mm))
 
-    render_w = render_h = (CONTENT_W - 8*mm) / 3
-    render_rows = []
-    labels = ["3/4 Front", "Lateral", "Medial", "Front", "Rear", "Top", "Bottom"]
-    for i in range(0, len(data.render_paths), 3):
-        row = []
-        for j in range(3):
-            idx = i + j
-            if idx < len(data.render_paths):
-                cell = Table(
-                    [[_img_or_placeholder(data.render_paths[idx], render_w, render_h, labels[idx])]],
-                    colWidths=[render_w + 2*mm],
-                )
-            else:
-                cell = Paragraph("", ParagraphStyle("empty"))
-            row.append(cell)
-        render_rows.append(row)
-
-    if render_rows:
-        renders_table = Table(render_rows, colWidths=[(render_w + 4*mm)] * 3)
-        renders_table.setStyle(TableStyle([
-            ("ALIGN",   (0, 0), (-1, -1), "CENTER"),
-            ("VALIGN",  (0, 0), (-1, -1), "MIDDLE"),
-            ("GRID",    (0, 0), (-1, -1), 0.3, MID_GRAY),
-            ("TOPPADDING",    (0, 0), (-1, -1), 3),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-        ]))
-        story.append(renders_table)
+    large_w = (CONTENT_W - 4 * mm) / 2
+    detail_w = (CONTENT_W - 8 * mm) / 3
+    rows = [
+        [
+            _labeled_image(path_by_name.get("lateral", data.side_render_path), "Material Detail: Lateral Upper", large_w, 86 * mm),
+            _labeled_image(path_by_name.get("bottom"), "Outsole Traction Reference", large_w, 86 * mm),
+        ],
+        [
+            _labeled_image(path_by_name.get("front"), "Toe / Vamp Detail", detail_w, 56 * mm),
+            _labeled_image(path_by_name.get("rear"), "Heel Counter Detail", detail_w, 56 * mm),
+            Table(
+                [[Paragraph("<b>Automated Extraction Basis</b>", ParagraphStyle("meta_h", fontName="Helvetica-Bold", fontSize=8, textColor=BRAND_DARK))],
+                 [Paragraph("Render views are generated from the source GLB. Measurement, component, BOM and colorway pages use mesh bounds, deterministic component zones, UV texture sampling and PBR material factors.", ParagraphStyle("meta", fontName="Helvetica", fontSize=7.3, leading=10, textColor=DARK_GRAY))]],
+                colWidths=[detail_w],
+                rowHeights=[10 * mm, 46 * mm],
+            ),
+        ],
+    ]
+    # Use a separate three-column row to avoid empty grid cells.
+    story.append(Table([rows[0]], colWidths=[large_w + 2 * mm, large_w + 2 * mm]))
+    story.append(Spacer(1, 3 * mm))
+    story.append(Table([rows[1]], colWidths=[detail_w + 2 * mm] * 3))
 
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
     print(f"  Built: {out_path.name}")
