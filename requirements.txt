@@ -8,3 +8,4 @@ pypdf>=4.0
 anthropic>=0.25
 scipy>=1.10
 colormath>=3.0
+playwright>=1.40.0

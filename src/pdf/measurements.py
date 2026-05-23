@@ -26,8 +26,8 @@ class MeasurementsData:
     model_name: str
     date: str
     dims: Optional[Dimensions] = None
-    side_drawing_path: Optional[Path] = None
-    top_drawing_path: Optional[Path] = None
+    side_render_path: Optional[Path] = None
+    top_render_path: Optional[Path] = None
 
 
 def build_measurements_pdf(data: MeasurementsData, out_path: Path) -> Path:
@@ -53,10 +53,10 @@ def build_measurements_pdf(data: MeasurementsData, out_path: Path) -> Path:
             "ph", fontName="Helvetica", fontSize=8, textColor=MID_GRAY))
 
     drawings = Table(
-        [[Paragraph("<b>Full length</b>", ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=9)),
-          Paragraph("<b>Width</b>",       ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=9))],
-         [img_or_ph(data.side_drawing_path, "Side elevation"),
-          img_or_ph(data.top_drawing_path,  "Top view")]],
+        [[Paragraph("<b>Side view (PBR Render)</b>", ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=9)),
+          Paragraph("<b>Top view (PBR Render)</b>",  ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=9))],
+         [img_or_ph(data.side_render_path, "Side elevation"),
+          img_or_ph(data.top_render_path,  "Top view")]],
         colWidths=[draw_w + 2*mm, draw_w + 2*mm],
     )
     drawings.setStyle(TableStyle([
@@ -79,13 +79,13 @@ def build_measurements_pdf(data: MeasurementsData, out_path: Path) -> Path:
     rows = [["Description", "Value", "TOL(+)", "TOL(-)", "Method"]]
     if dims:
         rows += [
-            ["Full length",        f"{dims.length_mm:.0f}",        "+2", "-2", "Bounding box Z"],
-            ["Height",             f"{dims.height_mm:.0f}",        "+3", "-3", "Bounding box Y"],
-            ["Sole width (rear)",  f"{dims.sole_thickness_mm:.0f}","+2", "-2", "Outsole zone Y-extent"],
-            ["Width (forefoot)",   f"{dims.forefoot_width_mm:.0f}","+2", "-2", "55–85% Z-band X-range"],
-            ["Heel height",        f"{dims.heel_height_mm:.0f}",   "+3", "-3", "Rear 15% Y-range"],
-            ["Collar opening",     f"{dims.collar_opening_mm:.0f}","+2", "-2", "Rear 20% top X-range"],
-            ["Overall width",      f"{dims.width_mm:.0f}",         "+2", "-2", "Bounding box X"],
+            ["Full length",        f"{dims.length_mm:.0f}" if dims.length_mm > 0 else "Not detected",        "+2", "-2", "Bounding box Z"],
+            ["Height",             f"{dims.height_mm:.0f}" if dims.height_mm > 0 else "Not detected",        "+3", "-3", "Bounding box Y"],
+            ["Sole width (rear)",  f"{dims.sole_thickness_mm:.0f}" if dims.sole_thickness_mm > 0 else "Not detected", "+2", "-2", "Outsole zone Y-extent"],
+            ["Width (forefoot)",   f"{dims.forefoot_width_mm:.0f}" if dims.forefoot_width_mm > 0 else "Not detected", "+2", "-2", "55–85% Z-band X-range"],
+            ["Heel height",        f"{dims.heel_height_mm:.0f}" if dims.heel_height_mm > 0 else "Not detected",   "+3", "-3", "Rear 15% Y-range"],
+            ["Collar opening",     f"{dims.collar_opening_mm:.0f}" if dims.collar_opening_mm > 0 else "Not detected", "+2", "-2", "Rear 20% top X-range"],
+            ["Overall width",      f"{dims.width_mm:.0f}" if dims.width_mm > 0 else "Not detected",         "+2", "-2", "Bounding box X"],
         ]
     else:
         rows.append(["—", "—", "—", "—", "Data unavailable"])

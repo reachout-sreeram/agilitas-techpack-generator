@@ -32,8 +32,8 @@ class CalloutPoint:
 class SketchesData:
     model_name: str
     date: str
-    side_lineart_path: Optional[Path] = None
-    top_lineart_path: Optional[Path] = None
+    side_render_path: Optional[Path] = None
+    top_render_path: Optional[Path] = None
     render_paths: list[Path] = field(default_factory=list)
     side_callouts: list[CalloutPoint] = field(default_factory=lambda: [
         CalloutPoint(1, "Full length",        0.5,  0.95),
@@ -72,14 +72,14 @@ def build_sketches_pdf(data: SketchesData, out_path: Path) -> Path:
     story = []
 
     # --- Page 1: Labeled callout drawings ---
-    story.append(colored_header_table("SKETCHES"))
+    story.append(colored_header_table("PBR VIEWS — Overview"))
     story.append(Spacer(1, 3*mm))
 
     img_w = (CONTENT_W - 4*mm) / 2
     img_h = 130*mm
 
-    side_img = _img_or_placeholder(data.side_lineart_path, img_w, img_h, "Side View")
-    top_img  = _img_or_placeholder(data.top_lineart_path,  img_w, img_h, "Top View")
+    side_img = _img_or_placeholder(data.side_render_path, img_w, img_h, "Side View")
+    top_img  = _img_or_placeholder(data.top_render_path,  img_w, img_h, "Top View")
 
     views_table = Table(
         [[Paragraph("<b>Side view</b>", ParagraphStyle("hd", fontName="Helvetica-Bold", fontSize=9)),
@@ -100,7 +100,7 @@ def build_sketches_pdf(data: SketchesData, out_path: Path) -> Path:
 
     # Callout legend below sketches
     story.append(Spacer(1, 4*mm))
-    callout_rows = [["#", "Dimension", "#", "Dimension"]]
+    callout_rows = [["#", "Dimension Key", "#", "Dimension Key"]]
     callouts = data.side_callouts
     for i in range(0, len(callouts), 2):
         row = [str(callouts[i].number), callouts[i].label]
@@ -127,7 +127,7 @@ def build_sketches_pdf(data: SketchesData, out_path: Path) -> Path:
     story.append(PageBreak())
 
     # --- Page 2: Realistic renders grid ---
-    story.append(colored_header_table("SKETCHES — Realistic View"))
+    story.append(colored_header_table("PBR VIEWS — Multi-View Grid"))
     story.append(Spacer(1, 3*mm))
 
     render_w = render_h = (CONTENT_W - 8*mm) / 3

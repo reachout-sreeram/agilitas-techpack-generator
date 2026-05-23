@@ -28,10 +28,10 @@ class CoverData:
     units: str = "mm"
     sample_size: str = "US 9 / EU 42.5"
     stage: str = "Design"
-    lineart_path: Optional[Path] = None
+    render_paths: list[Path] = field(default_factory=list)
     sections: list[str] = field(default_factory=lambda: [
         "Summary  ·  P.1",
-        "Sketches  ·  P.2–3",
+        "PBR Views  ·  P.2–3",
         "Materials  ·  P.4–5",
         "Measurements  ·  P.6–7",
         "Manufacturing Specs  ·  P.8–9",
@@ -52,13 +52,29 @@ def build_cover_pdf(data: CoverData, out_path: Path) -> Path:
     story.append(colored_header_table(f"TECHNICAL PACK  ·  {data.model_name}"))
     story.append(Spacer(1, 4*mm))
 
-    # Two-column layout: line-art left, index+style right
-    img_w, img_h = 95*mm, 120*mm
-    if data.lineart_path and data.lineart_path.exists():
-        img_cell = RLImage(str(data.lineart_path), width=img_w, height=img_h, kind="proportional")
+    # Two-column layout: renders left, index+style right
+    img_w = 95 * mm
+    img_h = 58 * mm
+
+    img_cells = []
+    if data.render_paths:
+        for rp in data.render_paths[:2]:
+            if rp and rp.exists():
+                img_cells.append([RLImage(str(rp), width=img_w, height=img_h, kind="proportional")])
+            else:
+                img_cells.append([Paragraph(f"[ Missing Render: {rp.name if rp else 'None'} ]", ParagraphStyle(
+                    "ph", fontName="Helvetica", fontSize=8, textColor=MID_GRAY))])
     else:
-        img_cell = Paragraph("[ Line Art — lateral view ]", ParagraphStyle(
-            "ph", fontName="Helvetica", fontSize=8, textColor=MID_GRAY))
+        img_cells.append([Paragraph("[ Render 1 ]", ParagraphStyle("ph", fontName="Helvetica", fontSize=8, textColor=MID_GRAY))])
+        img_cells.append([Paragraph("[ Render 2 ]", ParagraphStyle("ph", fontName="Helvetica", fontSize=8, textColor=MID_GRAY))])
+
+    img_table = Table(img_cells, colWidths=[img_w])
+    img_table.setStyle(TableStyle([
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4*mm),
+    ]))
+    img_cell = img_table
 
     index_rows = [[Paragraph("<b>Page Index</b>", body), ""]]
     for s in data.sections:

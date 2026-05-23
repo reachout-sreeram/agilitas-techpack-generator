@@ -1,6 +1,6 @@
 docs
 output*
-render*
+renders*
 
 # python & cache
 *.pyc
@@ -9,6 +9,7 @@ venv
 .env
 .pytest_cache
 .DS_Store
+.vscode
 
 #Extras
 scripts

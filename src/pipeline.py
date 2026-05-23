@@ -9,11 +9,11 @@ import sys
 from datetime import date
 from pathlib import Path
 
+
 from src.ingest.glb_loader import load_glb
 from src.geometry.segmentation import segment_mesh
 from src.geometry.dimensions import compute_dimensions
 from src.rendering.playwright_renderer import render_views_playwright
-from src.rendering.lineart import render_lineart
 from src.colorway.extractor import extract_colorway
 from src.llm.chain import run_chain
 from src.pdf.cover import CoverData, build_cover_pdf
@@ -74,14 +74,11 @@ def main() -> None:
     print("[3/7] Rendering views (Playwright PBR)...")
     render_paths = render_views_playwright(glb_path, renders_dir)
 
-    # 4. Lineart drawings (Cap 4)
-    print("[4/7] Generating lineart drawings...")
-    diffuse = mesh.textures.get("diffuse")
-    lineart = render_lineart(mesh.verts, mesh.faces, renders_dir,
-                            diffuse=diffuse, uvs=mesh.uvs)
+    side_render_path = next((p for p in render_paths if "lateral" in p.name), None)
+    top_render_path = next((p for p in render_paths if "top" in p.name), None)
 
-    # 5. Colorway extraction (Cap 3)
-    print("[5/7] Extracting colorway...")
+    # 4. Colorway extraction (Cap 3)
+    print("[4/7] Extracting colorway...")
     has_normal = "normal" in mesh.textures
     diffuse = mesh.textures.get("diffuse")
     colorway = None
@@ -101,8 +98,8 @@ def main() -> None:
     else:
         print("  [WARN] No diffuse texture found — colorway will be placeholder")
 
-    # 6. LLM specs (Cap 5)
-    print("[6/7] Generating manufacturing specifications...")
+    # 5. LLM specs (Cap 5)
+    print("[5/7] Generating manufacturing specifications...")
     colorway_dict = {}
     if colorway:
         for comp, zc in colorway.zones.items():
@@ -124,15 +121,15 @@ def main() -> None:
         colorway=colorway_dict,
     )
 
-    # 7. Build PDFs
-    print("[7/7] Building TechPack PDFs...")
+    # 6. Build PDFs
+    print("[6/7] Building TechPack PDFs...")
 
     # Cover
     cover_data = CoverData(
         model_name=model_name,
         date=run_date,
         source_file=glb_path.name,
-        lineart_path=lineart.paths.get("lateral"),
+        render_paths=render_paths,
     )
     p_cover = build_cover_pdf(cover_data, output_dir / "01_cover.pdf")
 
@@ -140,8 +137,8 @@ def main() -> None:
     sketches_data = SketchesData(
         model_name=model_name,
         date=run_date,
-        side_lineart_path=lineart.paths.get("lateral"),
-        top_lineart_path=lineart.paths.get("top"),
+        side_render_path=side_render_path,
+        top_render_path=top_render_path,
         render_paths=render_paths,
     )
     p_sketches = build_sketches_pdf(sketches_data, output_dir / "02_sketches.pdf")
@@ -166,8 +163,8 @@ def main() -> None:
         model_name=model_name,
         date=run_date,
         dims=dims,
-        side_drawing_path=lineart.paths.get("lateral"),
-        top_drawing_path=lineart.paths.get("top"),
+        side_render_path=side_render_path,
+        top_render_path=top_render_path,
     )
     p_measurements = build_measurements_pdf(meas_data, output_dir / "04_measurements.pdf")
 
