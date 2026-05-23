@@ -64,11 +64,20 @@ def _img_or_placeholder(path: Optional[Path], w: float, h: float, label: str):
 
 def _labeled_image(path: Optional[Path], label: str, w: float, h: float):
     label_style = ParagraphStyle("view_label", fontName="Helvetica-Bold", fontSize=7.5, alignment=1, textColor=BRAND_DARK)
-    return Table(
+    t = Table(
         [[_img_or_placeholder(path, w, h, label)], [Paragraph(label, label_style)]],
         colWidths=[w],
         rowHeights=[h, 6 * mm],
     )
+    t.setStyle(TableStyle([
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    return t
 
 
 def build_sketches_pdf(data: SketchesData, out_path: Path) -> Path:

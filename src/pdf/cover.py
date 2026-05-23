@@ -79,7 +79,9 @@ def build_cover_pdf(data: CoverData, out_path: Path) -> Path:
     index_rows = [[Paragraph("<b>Page Index</b>", body), ""]]
     for s in data.sections:
         parts = s.split("·")
-        index_rows.append([parts[0].strip(), parts[1].strip() if len(parts) > 1 else ""])
+        left_text = parts[0].strip()
+        right_text = parts[1].strip() if len(parts) > 1 else ""
+        index_rows.append([Paragraph(left_text, body), right_text])
 
     index_table = Table(index_rows, colWidths=[55*mm, 18*mm])
     index_table.setStyle(TableStyle([

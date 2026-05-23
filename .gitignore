@@ -10,6 +10,7 @@ venv
 .pytest_cache
 .DS_Store
 .vscode
+local.env
 
 #Extras
 scripts

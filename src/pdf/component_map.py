@@ -40,23 +40,26 @@ class ComponentMapView(Flowable):
     def wrap(self, availWidth, availHeight):
         return self.width, self.height
 
-    def _badge(self, c, idx: int, label: str, x: float, y: float, align: str = "left") -> None:
+    def _draw_callout(self, c, idx: int, tx: float, ty: float, bx: float, by: float) -> None:
+        r = 3.1 * mm
+        # 1. Target dot on shoe
         c.setFillColor(BRAND_DARK)
-        c.circle(x, y, 3.1 * mm, fill=1, stroke=0)
-        c.setFillColor(WHITE)
-        c.setFont("Helvetica-Bold", 6.8)
-        c.drawCentredString(x, y - 2, str(idx))
+        c.circle(tx, ty, 0.9 * mm, fill=1, stroke=0)
+
+        # 2. Connection line
         c.setStrokeColor(DARK_GRAY)
         c.setLineWidth(0.45)
-        if align == "left":
-            c.line(x + 3.1 * mm, y, x + 17 * mm, y)
-            text_x = x + 18 * mm
-        else:
-            c.line(x - 3.1 * mm, y, x - 17 * mm, y)
-            text_x = x - 18 * mm - c.stringWidth(label, "Helvetica", 6.8)
-        c.setFillColor(DARK_GRAY)
-        c.setFont("Helvetica", 6.8)
-        c.drawString(text_x, y - 2, label)
+        bx_edge = bx - r if bx > tx else bx + r
+        c.line(tx, ty, bx_edge, by)
+
+        # 3. Badge circle outside shoe
+        c.setFillColor(BRAND_DARK)
+        c.circle(bx, by, r, fill=1, stroke=0)
+
+        # 4. Badge text (number)
+        c.setFillColor(WHITE)
+        c.setFont("Helvetica-Bold", 6.8)
+        c.drawCentredString(bx, by - 2.1, str(idx))
 
     def draw(self) -> None:
         c = self.canv
@@ -68,24 +71,31 @@ class ComponentMapView(Flowable):
         if self.image_path and self.image_path.exists():
             reader = ImageReader(str(self.image_path))
             raw_w, raw_h = reader.getSize()
-            scale = min((self.width - 22 * mm) / raw_w, (self.height - 16 * mm) / raw_h)
+            scale = min((self.width - 32 * mm) / raw_w, (self.height - 16 * mm) / raw_h)
             img_w, img_h = raw_w * scale, raw_h * scale
             img_x = (self.width - img_w) / 2
             img_y = (self.height - img_h) / 2
             c.drawImage(reader, img_x, img_y, img_w, img_h, mask="auto")
         else:
-            img_x, img_y, img_w, img_h = 10 * mm, 8 * mm, self.width - 20 * mm, self.height - 16 * mm
+            img_x, img_y, img_w, img_h = 16 * mm, 8 * mm, self.width - 32 * mm, self.height - 16 * mm
+
+        # Margin badge X positions
+        left_x = 12 * mm
+        right_x = self.width - 12 * mm
+
+        # Points: (idx, tx, ty, bx, by)
         points = [
-            (1, "Upper", img_x + img_w * 0.56, img_y + img_h * 0.50, "left"),
-            (2, "Vamp / Quarter", img_x + img_w * 0.38, img_y + img_h * 0.47, "right"),
-            (3, "Tongue", img_x + img_w * 0.51, img_y + img_h * 0.68, "left"),
-            (4, "Eyestay / Overlay", img_x + img_w * 0.43, img_y + img_h * 0.60, "right"),
-            (5, "Midsole", img_x + img_w * 0.55, img_y + img_h * 0.34, "left"),
-            (6, "Outsole", img_x + img_w * 0.58, img_y + img_h * 0.26, "left"),
-            (7, "Heel Counter", img_x + img_w * 0.76, img_y + img_h * 0.47, "left"),
+            (1, img_x + img_w * 0.56, img_y + img_h * 0.50, right_x, img_y + img_h * 0.56), # Upper
+            (2, img_x + img_w * 0.38, img_y + img_h * 0.47, left_x,  img_y + img_h * 0.42), # Vamp / Quarter
+            (3, img_x + img_w * 0.51, img_y + img_h * 0.68, right_x, img_y + img_h * 0.72), # Tongue
+            (4, img_x + img_w * 0.43, img_y + img_h * 0.60, left_x,  img_y + img_h * 0.62), # Eyestay / Overlay
+            (5, img_x + img_w * 0.55, img_y + img_h * 0.34, right_x, img_y + img_h * 0.30), # Midsole
+            (6, img_x + img_w * 0.58, img_y + img_h * 0.26, right_x, img_y + img_h * 0.16), # Outsole
+            (7, img_x + img_w * 0.76, img_y + img_h * 0.47, right_x, img_y + img_h * 0.43), # Heel Counter
         ]
+
         for args in points:
-            self._badge(c, *args)
+            self._draw_callout(c, *args)
         c.restoreState()
 
 

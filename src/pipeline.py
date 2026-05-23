@@ -9,6 +9,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from dotenv import load_dotenv
+load_dotenv("local.env")
+
 
 from src.ingest.glb_loader import load_glb
 from src.geometry.segmentation import segment_mesh
@@ -167,7 +170,7 @@ def main() -> None:
             "Measurement Callout Specification  ·  P.5",
             "BOM + Materials Sheet  ·  P.6",
             "Measurement Specification Sheet  ·  P.7",
-            "Manufacturing Notes / QA / Assumptions  ·  P.8",
+            "Manufacturing Notes & QA  ·  P.8",
         ],
     )
     p_cover = build_cover_pdf(cover_data, output_dir / "01_cover.pdf")

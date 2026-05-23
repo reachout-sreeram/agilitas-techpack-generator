@@ -149,10 +149,10 @@ class NumberedDimensionView(Flowable):
             self._extension(c, bx1, by1, x - 2 * mm, by1)
             self._dimension(c, x, by0, x, by1, "2", 7 * mm, 0)
 
-            hx = bx0 + (bx1 - bx0) * 0.06
+            hx = bx0 - 8 * mm
             hy1 = by0 + (by1 - by0) * 0.48
-            self._extension(c, hx, by0, hx + 12 * mm, by0)
-            self._extension(c, hx, hy1, hx + 12 * mm, hy1)
+            self._extension(c, bx0, by0, hx - 2 * mm, by0)
+            self._extension(c, bx0, hy1, hx - 2 * mm, hy1)
             self._dimension(c, hx, by0, hx, hy1, "3", -7 * mm, 0)
         elif self.view == "top":
             y = by0 - 7 * mm
@@ -165,13 +165,18 @@ class NumberedDimensionView(Flowable):
             self._extension(c, bx1, by1, x - 2 * mm, by1)
             self._dimension(c, x, by0, x, by1, "5", 7 * mm, 0)
 
+            x_dim = bx0 - 8 * mm
             fx = bx0 + (bx1 - bx0) * 0.70
             fw0 = by0 + (by1 - by0) * 0.18
             fw1 = by1 - (by1 - by0) * 0.18
-            self._dimension(c, fx, fw0, fx, fw1, "6", -7 * mm, 0)
+            self._extension(c, fx, fw0, x_dim - 2 * mm, fw0)
+            self._extension(c, fx, fw1, x_dim - 2 * mm, fw1)
+            self._dimension(c, x_dim, fw0, x_dim, fw1, "6", -7 * mm, 0)
         else:
-            mid_y = (by0 + by1) / 2
-            self._dimension(c, bx0, mid_y, bx1, mid_y, "7", 0, 6 * mm)
+            y_dim = by0 - 8 * mm
+            self._extension(c, bx0, by0, bx0, y_dim + 2 * mm)
+            self._extension(c, bx1, by0, bx1, y_dim + 2 * mm)
+            self._dimension(c, bx0, y_dim, bx1, y_dim, "7", 0, -6 * mm)
 
         c.restoreState()
 

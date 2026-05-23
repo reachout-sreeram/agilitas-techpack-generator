@@ -22,7 +22,7 @@ python -m src.pipeline \
   --seed 42
 ```
 
-Set `ANTHROPIC_API_KEY` for optional LLM manufacturing specs. Without it, the generator produces deterministic grounded fallback notes from extracted components, materials, colors, and mesh measurements.
+Set `groq_api_key` for optional LLM manufacturing specs. Without it, the generator produces deterministic grounded fallback notes from extracted components, materials, colors, and mesh measurements.
 
 ## Output
 
@@ -44,7 +44,7 @@ output/
 
 | Variable | Default | Description |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | none | Required for Cap 5 LLM specs |
+| `groq_api_key` | none | Required for Cap 5 LLM specs |
 
 ## Tests
 
