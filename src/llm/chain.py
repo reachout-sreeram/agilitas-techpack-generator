@@ -18,6 +18,64 @@ _PLACEHOLDER = "[API key required — set ANTHROPIC_API_KEY to generate specific
 _MODEL = "claude-sonnet-4-5"
 
 
+def _display_dim(value) -> str:
+    if value is None or value == 0:
+        return "Not detected"
+    return f"{value} mm"
+
+
+def _fallback_notes(model_name: str, component_list: list[str], dims: dict, colorway: dict[str, dict]) -> ManufacturingData:
+    components = sorted(component_list)
+    bom_lines = [
+        f"Deterministic manufacturing note set for {model_name}.",
+        "",
+        "Component and material basis:",
+    ]
+    for comp in components:
+        color = colorway.get(comp, {})
+        material = color.get("material") or "material to verify"
+        pantone = color.get("pantone", {}).get("name") if isinstance(color.get("pantone"), dict) else color.get("pantone")
+        hex_color = color.get("hex", "color not detected")
+        bom_lines.append(f"- {comp.replace('_', ' ').title()}: {material}; color {hex_color}; Pantone/RAL approximation {pantone or 'not available'}.")
+
+    assembly_lines = [
+        "Construction notes:",
+        "- Preserve outsole, midsole, upper, tongue, eyestay/overlay, heel counter, and collar as separately reviewed component zones when present.",
+        "- Treat outsole/tread zones as rubber-family parts unless factory material sheet proves otherwise.",
+        "- Treat midsole/foam zones as EVA/foam-family parts unless density and compound are specified separately.",
+        "- Treat upper/vamp/quarter/tongue zones as textile or synthetic textile-family parts based on mesh/PBR clues.",
+        "- Reinforcement zones such as eyestay, toe cap, overlay, and heel counter require manual confirmation of TPU, synthetic leather, or laminate construction.",
+        "",
+        "Measurement caveats:",
+        f"- Full length: {_display_dim(dims.get('length_mm'))}",
+        f"- Overall width: {_display_dim(dims.get('width_mm'))}",
+        f"- Overall height: {_display_dim(dims.get('height_mm'))}",
+        f"- Heel height: {_display_dim(dims.get('heel_height_mm'))}",
+        f"- Sole thickness: {_display_dim(dims.get('sole_thickness_mm'))}",
+        "- Values are mesh-derived and should be checked against last size, outsole mold, and physical sample before production release.",
+    ]
+
+    qa_lines = [
+        "QA checklist:",
+        "- Verify physical sample length, width, height, heel stack, and forefoot width against the measurement specification sheet.",
+        "- Confirm material composition and supplier codes for each BOM component.",
+        "- Confirm Pantone/RAL approximations with physical color chips under controlled lighting.",
+        "- Inspect outsole alignment, bonding line continuity, toe spring/heel profile, and symmetry between medial/lateral sides.",
+        "- Verify stitch, lace, eyelet, and reinforcement details manually where the mesh does not expose construction seams.",
+        "",
+        "Manual review required:",
+        "- Collar opening, internal lining, stitch count, adhesive specification, compound hardness, density, and size grading.",
+    ]
+
+    return ManufacturingData(
+        bom_text="\n".join(bom_lines),
+        assembly_text="\n".join(assembly_lines),
+        qa_text="\n".join(qa_lines),
+        model_used="deterministic fallback",
+        grounded=False,
+    )
+
+
 def _call(client, prompt: str) -> str:
     msg = client.messages.create(
         model=_MODEL,
@@ -36,14 +94,8 @@ def run_chain(
     api_key = os.environ.get("ANTHROPIC_API_KEY")
 
     if not api_key:
-        print("  [WARN] ANTHROPIC_API_KEY not set — manufacturing specs will be placeholder")
-        return ManufacturingData(
-            bom_text=_PLACEHOLDER,
-            assembly_text=_PLACEHOLDER,
-            qa_text=_PLACEHOLDER,
-            model_used="none",
-            grounded=False,
-        )
+        print("  [WARN] ANTHROPIC_API_KEY not set — using deterministic grounded manufacturing notes")
+        return _fallback_notes(model_name, component_list, dims, colorway)
 
     import anthropic
     client = anthropic.Anthropic(api_key=api_key)

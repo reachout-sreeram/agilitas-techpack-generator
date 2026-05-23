@@ -18,6 +18,7 @@ from src.colorway.extractor import extract_colorway
 from src.llm.chain import run_chain
 from src.pdf.cover import CoverData, build_cover_pdf
 from src.pdf.sketches import SketchesData, build_sketches_pdf
+from src.pdf.technical import TechnicalDrawingData, build_technical_pdf
 from src.pdf.materials import MaterialsData, MaterialRow, build_materials_pdf
 from src.pdf.measurements import MeasurementsData, build_measurements_pdf
 from src.pdf.manufacturing import build_manufacturing_pdf
@@ -76,6 +77,7 @@ def main() -> None:
 
     side_render_path = next((p for p in render_paths if "lateral" in p.name), None)
     top_render_path = next((p for p in render_paths if "top" in p.name), None)
+    bottom_render_path = next((p for p in render_paths if "bottom" in p.name), None)
 
     # 4. Colorway extraction (Cap 3)
     print("[4/7] Extracting colorway...")
@@ -103,7 +105,16 @@ def main() -> None:
     colorway_dict = {}
     if colorway:
         for comp, zc in colorway.zones.items():
-            colorway_dict[comp] = {"hex": zc.hex, "pantone": zc.pantone}
+            colorway_dict[comp] = {
+                "hex": zc.hex,
+                "rgb": zc.rgb,
+                "pantone": zc.pantone,
+                "material": zc.inferred_material,
+                "finish": zc.finish_hint,
+                "texture": zc.texture_hint,
+                "confidence": zc.confidence,
+                "method": zc.detection_method,
+            }
 
     dims_dict = {
         "length_mm": dims.length_mm,
@@ -113,6 +124,7 @@ def main() -> None:
         "sole_thickness_mm": dims.sole_thickness_mm,
         "forefoot_width_mm": dims.forefoot_width_mm,
         "collar_opening_mm": dims.collar_opening_mm,
+        "heel_width_mm": dims.heel_width_mm,
     }
     mfg = run_chain(
         model_name=model_name,
@@ -130,6 +142,14 @@ def main() -> None:
         date=run_date,
         source_file=glb_path.name,
         render_paths=render_paths,
+        sections=[
+            "Cover / Summary  ·  P.1",
+            "Multi-view Render Sheet  ·  P.2–3",
+            "Technical Drawing + Callouts  ·  P.4",
+            "BOM + Materials Sheet  ·  P.5",
+            "Measurement Specification Sheet  ·  P.6",
+            "Manufacturing Notes / QA / Assumptions  ·  P.7–8",
+        ],
     )
     p_cover = build_cover_pdf(cover_data, output_dir / "01_cover.pdf")
 
@@ -143,6 +163,17 @@ def main() -> None:
     )
     p_sketches = build_sketches_pdf(sketches_data, output_dir / "02_sketches.pdf")
 
+    # Technical drawing + dimension overlays
+    tech_data = TechnicalDrawingData(
+        model_name=model_name,
+        date=run_date,
+        dims=dims,
+        side_render_path=side_render_path,
+        top_render_path=top_render_path,
+        bottom_render_path=bottom_render_path,
+    )
+    p_technical = build_technical_pdf(tech_data, output_dir / "03_technical_drawings.pdf")
+
     # Materials
     mat_rows = []
     if colorway:
@@ -153,10 +184,15 @@ def main() -> None:
                 composition=zc.inferred_material,
                 pantone=zc.pantone["name"],
                 hex_color=zc.hex,
-                confidence="inferred",
+                rgb=zc.rgb,
+                source_clue=zc.source_clue,
+                finish_hint=zc.finish_hint,
+                texture_hint=zc.texture_hint,
+                confidence=zc.confidence,
+                detection_method=zc.detection_method,
             ))
     mat_data = MaterialsData(model_name=model_name, date=run_date, rows=mat_rows)
-    p_materials = build_materials_pdf(mat_data, output_dir / "03_materials_bom.pdf")
+    p_materials = build_materials_pdf(mat_data, output_dir / "04_materials_bom.pdf")
 
     # Measurements
     meas_data = MeasurementsData(
@@ -166,14 +202,14 @@ def main() -> None:
         side_render_path=side_render_path,
         top_render_path=top_render_path,
     )
-    p_measurements = build_measurements_pdf(meas_data, output_dir / "04_measurements.pdf")
+    p_measurements = build_measurements_pdf(meas_data, output_dir / "05_measurements.pdf")
 
     # Manufacturing specs
-    p_mfg = build_manufacturing_pdf(mfg, model_name, run_date, output_dir / "05_manufacturing.pdf")
+    p_mfg = build_manufacturing_pdf(mfg, model_name, run_date, output_dir / "06_manufacturing.pdf")
 
     # Merge
     complete = merge_pdfs(
-        [p_cover, p_sketches, p_materials, p_measurements, p_mfg],
+        [p_cover, p_sketches, p_technical, p_materials, p_measurements, p_mfg],
         output_dir / "00_TECHPACK_COMPLETE.pdf",
     )
 

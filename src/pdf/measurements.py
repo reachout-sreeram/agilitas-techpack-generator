@@ -76,22 +76,25 @@ def build_measurements_pdf(data: MeasurementsData, out_path: Path) -> Path:
     story.append(Spacer(1, 2*mm))
 
     dims = data.dims
-    rows = [["Description", "Value", "TOL(+)", "TOL(-)", "Method"]]
+    rows = [["Measurement", "Value", "Tol.", "Confidence", "Method / Notes"]]
     if dims:
-        rows += [
-            ["Full length",        f"{dims.length_mm:.0f}" if dims.length_mm > 0 else "Not detected",        "+2", "-2", "Bounding box Z"],
-            ["Height",             f"{dims.height_mm:.0f}" if dims.height_mm > 0 else "Not detected",        "+3", "-3", "Bounding box Y"],
-            ["Sole width (rear)",  f"{dims.sole_thickness_mm:.0f}" if dims.sole_thickness_mm > 0 else "Not detected", "+2", "-2", "Outsole zone Y-extent"],
-            ["Width (forefoot)",   f"{dims.forefoot_width_mm:.0f}" if dims.forefoot_width_mm > 0 else "Not detected", "+2", "-2", "55–85% Z-band X-range"],
-            ["Heel height",        f"{dims.heel_height_mm:.0f}" if dims.heel_height_mm > 0 else "Not detected",   "+3", "-3", "Rear 15% Y-range"],
-            ["Collar opening",     f"{dims.collar_opening_mm:.0f}" if dims.collar_opening_mm > 0 else "Not detected", "+2", "-2", "Rear 20% top X-range"],
-            ["Overall width",      f"{dims.width_mm:.0f}" if dims.width_mm > 0 else "Not detected",         "+2", "-2", "Bounding box X"],
-        ]
+        for spec in dims.measurements:
+            note = spec.method + (f"<br/><font size='7'>{spec.notes}</font>" if spec.notes else "")
+            rows.append([
+                spec.name,
+                spec.display_value,
+                f"±{spec.tolerance_mm:.0f}",
+                spec.confidence,
+                Paragraph(note, ParagraphStyle("mnote", fontName="Helvetica", fontSize=7.3, leading=9)),
+            ])
     else:
         rows.append(["—", "—", "—", "—", "Data unavailable"])
 
-    t = Table(rows, colWidths=MEASUREMENTS_COLS)
-    t.setStyle(TableStyle(HDR_STYLE))
+    t = Table(rows, colWidths=[38*mm, 25*mm, 18*mm, 24*mm, 65*mm], repeatRows=1)
+    t.setStyle(TableStyle(HDR_STYLE + [
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+    ]))
     story.append(t)
 
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)

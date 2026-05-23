@@ -1,6 +1,6 @@
 # Footwear TechPack Generator V2
 
-Generates factory-ready TechPack PDFs from a `.glb` shoe model.
+Generates shortlist-ready footwear TechPack PDFs from a `.glb` shoe model.
 
 ## Setup
 
@@ -13,15 +13,16 @@ pip install -r requirements.txt
 ## Run
 
 ```bash
-python src/pipeline.py \
+python -m src.pipeline \
   --glb path/to/shoe.glb \
   --output ./output \
+  --renders-dir ./renders \
   --model-name "Shoe Name" \
   --reference-length-mm 280 \
   --seed 42
 ```
 
-Set `ANTHROPIC_API_KEY` for LLM manufacturing specs (Cap 5). Without it, specs show a placeholder.
+Set `ANTHROPIC_API_KEY` for optional LLM manufacturing specs. Without it, the generator produces deterministic grounded fallback notes from extracted components, materials, colors, and mesh measurements.
 
 ## Output
 
@@ -30,9 +31,10 @@ output/
 ├── 00_TECHPACK_COMPLETE.pdf   ← all sections merged
 ├── 01_cover.pdf
 ├── 02_sketches.pdf
-├── 03_materials_bom.pdf
-├── 04_measurements.pdf
-└── 05_manufacturing.pdf
+├── 03_technical_drawings.pdf
+├── 04_materials_bom.pdf
+├── 05_measurements.pdf
+└── 06_manufacturing.pdf
 ```
 
 **Expected runtime:** ~90–120 seconds on CPU (no GPU required).
@@ -51,8 +53,18 @@ python -m pytest tests/ -v
 
 ## Capabilities
 
-- **Cap 1** Multi-view rendering (Painter's algorithm, Lambert shading)
-- **Cap 2** Geometry segmentation + dimensions
-- **Cap 3** Per-zone colorway + Pantone TCX matching
-- **Cap 4** 2D lineart technical drawings
-- **Cap 5** LLM manufacturing specs (3-step grounded chain)
+- **Cap 1** Multi-view rendering with Playwright/model-viewer PBR screenshots
+- **Cap 2** Mesh geometry analysis, measurement specs, confidence, methods, and sanity checks
+- **Cap 3** Component-first BOM with material heuristics, colorway extraction, swatches, and Pantone TCX approximation
+- **Cap 4** 2D technical drawing sheets using existing rendered views plus dimension callout overlays
+- **Cap 5** Manufacturing notes, QA checklist, assumptions, deterministic fallback, and optional grounded LLM generation
+
+## Assumptions and Limitations
+
+- Mesh dimensions are derived from loaded GLB vertices after scaling the longest axis to `--reference-length-mm`.
+- The loader assumes a Y-up footwear orientation and infers length/width across horizontal axes. It does not perform CAD-grade last fitting.
+- Measurements use robust mesh bounds and deterministic zone bands. Unreliable values are shown as `Not detected` rather than `0`.
+- Heel height and sole thickness are proxy measurements unless the source mesh exposes clean outsole/midsole boundaries.
+- Collar opening is reported only when exterior mesh geometry passes basic sanity checks.
+- BOM material classifications are heuristic and component-name/zone/PBR based. Confirm supplier material codes, Pantone/RAL, texture, compound, hardness, density, and finish from physical swatches before production.
+- The technical drawing sheet is a readable factory-style overlay on realistic renders, not true CAD lineart.

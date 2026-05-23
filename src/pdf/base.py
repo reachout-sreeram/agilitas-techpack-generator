@@ -52,7 +52,6 @@ def header_footer(canvas_obj, doc, model_name: str, run_date: str) -> None:
     canvas_obj.setFont("Helvetica", 7)
     canvas_obj.drawString(L_MARGIN, 10*mm, f"Confidential Information. All rights reserved.")
     canvas_obj.drawCentredString(PAGE_W / 2, 10*mm, run_date)
-    canvas_obj.drawRightString(PAGE_W - R_MARGIN, 10*mm, f"Page {doc.page}")
     canvas_obj.restoreState()
 
 

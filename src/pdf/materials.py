@@ -27,7 +27,12 @@ class MaterialRow:
     composition: str
     pantone: str
     hex_color: str
-    confidence: str = "inferred"
+    rgb: tuple[int, int, int] | None = None
+    source_clue: str = ""
+    finish_hint: str = ""
+    texture_hint: str = ""
+    confidence: str = "low"
+    detection_method: str = "inferred"
 
 
 @dataclass
@@ -47,7 +52,7 @@ def build_materials_pdf(data: MaterialsData, out_path: Path) -> Path:
     body = ParagraphStyle("body", fontName="Helvetica", fontSize=8.5)
     story = []
 
-    story.append(colored_header_table("MATERIALS"))
+    story.append(colored_header_table("BOM + MATERIALS"))
     story.append(Spacer(1, 3*mm))
     story.append(Paragraph(
         "(*) Pantone matches are approximate. Verify with physical swatch before production.",
@@ -55,26 +60,31 @@ def build_materials_pdf(data: MaterialsData, out_path: Path) -> Path:
     ))
     story.append(Spacer(1, 3*mm))
 
-    hdr = [["", "Description", "Composition", "Color"]]
+    hdr = [["Swatch", "Component / Source", "Inferred Material", "Color / Finish", "Confidence / Method"]]
     table_rows = hdr[:]
     for row in data.rows:
-        swatch_w = MATERIALS_COLS[0] - 2*mm
+        swatch_w = 15*mm
         if row.swatch_path and row.swatch_path.exists():
             swatch = RLImage(str(row.swatch_path), width=swatch_w, height=swatch_w, kind="proportional")
         else:
             swatch = Paragraph("■", ParagraphStyle("sw", fontName="Helvetica", fontSize=20,
                                textColor=BRAND_DARK))
+        rgb_text = f"RGB {row.rgb}" if row.rgb else ""
         color_info = Paragraph(
-            f"<b>{row.pantone}</b><br/><font size='7'>{row.hex_color}</font>"
-            + (f"<br/><font size='7' color='#c0392b'>[{row.confidence}]</font>" if row.confidence == "inferred" else ""),
+            f"<b>{row.pantone}</b><br/><font size='7'>{row.hex_color} {rgb_text}</font>"
+            + (f"<br/><font size='7'>{row.finish_hint}</font>" if row.finish_hint else "")
+            + (f"<br/><font size='7'>{row.texture_hint}</font>" if row.texture_hint else ""),
             body,
         )
-        table_rows.append([swatch, row.component, row.composition, color_info])
+        source = Paragraph(f"<b>{row.component}</b><br/><font size='7'>mesh clue: {row.source_clue or 'zone heuristic'}</font>", body)
+        method = Paragraph(f"<b>{row.confidence}</b><br/><font size='7'>{row.detection_method}</font>", body)
+        table_rows.append([swatch, source, row.composition, color_info, method])
 
-    t = Table(table_rows, colWidths=MATERIALS_COLS)
+    t = Table(table_rows, colWidths=[18*mm, 35*mm, 38*mm, 43*mm, 36*mm], repeatRows=1)
     t.setStyle(TableStyle(HDR_STYLE + [
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("ALIGN",  (0, 0), (0,  -1), "CENTER"),
+        ("FONTSIZE", (0, 0), (-1, -1), 7.2),
     ]))
     story.append(t)
 

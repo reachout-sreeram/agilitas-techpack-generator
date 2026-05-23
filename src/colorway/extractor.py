@@ -16,6 +16,12 @@ class ZoneColor:
     pantone: PantoneMatch
     swatch_path: Path | None = None
     inferred_material: str = "unknown"
+    finish_hint: str = "matte"
+    texture_hint: str = "not detected"
+    metallic_hint: str = "non-metallic"
+    confidence: str = "low"
+    detection_method: str = "texture UV sample"
+    source_clue: str = ""
 
     def __getitem__(self, key: str):
         return getattr(self, key)
@@ -38,6 +44,33 @@ _MATERIAL_RULES = [
     (lambda r, has_normal: 0.3 <= r < 0.6 and has_normal, "leather / suede"),
     (lambda r, has_normal: r >= 0.7, "polyester mesh / rubber"),
 ]
+
+
+def _finish_hint(roughness: float, metallic: float) -> str:
+    if metallic > 0.5:
+        return "metallic sheen"
+    if roughness < 0.28:
+        return "smooth / glossy"
+    if roughness > 0.68:
+        return "matte / textured"
+    return "satin / semi-matte"
+
+
+def _component_material(label: str, roughness: float, has_normal_map: bool, metallic: float) -> tuple[str, str]:
+    clue = label.lower().replace(" ", "_")
+    if metallic > 0.5 or "metal" in clue or "hardware" in clue:
+        return "metal hardware", "high"
+    if any(token in clue for token in ("outsole", "tread", "rubber")):
+        return "rubber", "high"
+    if any(token in clue for token in ("midsole", "foam", "eva")):
+        return "EVA foam / foam", "high"
+    if any(token in clue for token in ("tongue", "vamp", "quarter", "mesh", "upper", "collar")):
+        material = "textile mesh" if has_normal_map or roughness >= 0.55 else "synthetic textile"
+        return material, "medium"
+    if any(token in clue for token in ("eyestay", "overlay", "counter", "toe_cap", "toe", "heel_counter")):
+        material = "TPU / synthetic reinforcement" if roughness < 0.5 else "synthetic leather / reinforcement"
+        return material, "medium"
+    return "unknown synthetic/textile", "low"
 
 
 def _infer_material(roughness: float, has_normal_map: bool, metallic: float) -> str:
@@ -101,7 +134,16 @@ def extract_colorway(
         mask = np.array([l == label for l in vertex_labels])
         zone_uvs = mesh_uvs[mask]
         color = extract_zone_color(diffuse, zone_uvs, seed=seed)
-        color.inferred_material = _infer_material(roughness, has_normal_map, metallic)
+        material, confidence = _component_material(label, roughness, has_normal_map, metallic)
+        if confidence == "low":
+            material = _infer_material(roughness, has_normal_map, metallic)
+        color.inferred_material = material
+        color.finish_hint = _finish_hint(roughness, metallic)
+        color.texture_hint = "normal map present" if has_normal_map else "flat texture / no normal map"
+        color.metallic_hint = "metallic" if metallic > 0.5 else "non-metallic"
+        color.confidence = confidence
+        color.detection_method = "component zone + UV dominant color + PBR factors"
+        color.source_clue = label
 
         # Save swatch crop (32×32 from UV centroid)
         if len(zone_uvs) > 0:
