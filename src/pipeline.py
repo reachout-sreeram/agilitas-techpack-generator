@@ -118,6 +118,9 @@ def main() -> None:
                 "texture": zc.texture_hint,
                 "confidence": zc.confidence,
                 "method": zc.detection_method,
+                "accent_hex": zc.accent_hex,
+                "accent_pantone": zc.accent_pantone,
+                "accent_pct": zc.accent_pct,
             }
 
     dims_dict = {
@@ -143,11 +146,12 @@ def main() -> None:
     mat_rows = []
     if colorway:
         for comp, zc in colorway.zones.items():
+            pantone_display = zc.pantone["name"] + ("*" if zc.pantone.get("approximate") else "")
             mat_rows.append(MaterialRow(
                 component=comp.replace("_", " ").title(),
                 swatch_path=zc.swatch_path,
                 composition=zc.inferred_material,
-                pantone=zc.pantone["name"],
+                pantone=pantone_display,
                 hex_color=zc.hex,
                 rgb=zc.rgb,
                 source_clue=zc.source_clue,
@@ -155,6 +159,9 @@ def main() -> None:
                 texture_hint=zc.texture_hint,
                 confidence=zc.confidence,
                 detection_method=zc.detection_method,
+                accent_hex=zc.accent_hex,
+                accent_pantone=zc.accent_pantone["name"] if zc.accent_pantone else None,
+                accent_pct=zc.accent_pct,
             ))
 
     # Cover

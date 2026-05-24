@@ -136,5 +136,5 @@ def nearest_pantone(rgb: tuple[int, int, int]) -> PantoneMatch:
         name=best["name"],
         hex=best["hex"],
         delta_e=round(de, 2),
-        approximate=de > 10,
+        approximate=de > 8.0,
     )

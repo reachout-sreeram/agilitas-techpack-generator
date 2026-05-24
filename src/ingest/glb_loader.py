@@ -203,6 +203,16 @@ def load_glb(glb_path: Path, reference_length_mm: float = 280.0) -> MeshData:
         if pbr:
             roughness = pbr.roughnessFactor if pbr.roughnessFactor is not None else 0.5
             metallic  = pbr.metallicFactor  if pbr.metallicFactor  is not None else 0.0
+            
+        # Parse KHR_materials_pbrSpecularGlossiness extension if present
+        if mat.extensions and "KHR_materials_pbrSpecularGlossiness" in mat.extensions:
+            spec_gloss = mat.extensions["KHR_materials_pbrSpecularGlossiness"]
+            if "glossinessFactor" in spec_gloss:
+                roughness = 1.0 - float(spec_gloss["glossinessFactor"])
+            if "specularFactor" in spec_gloss:
+                specular = spec_gloss["specularFactor"]
+                # Specular factor is [R, G, B]. If average is high, it's reflective.
+                metallic = float(np.mean(specular)) if isinstance(specular, list) else 0.0
 
     node_names = (
         [n.name or f"node_{i}" for i, n in enumerate(glb.nodes)]

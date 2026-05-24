@@ -22,6 +22,9 @@ class ZoneColor:
     confidence: str = "low"
     detection_method: str = "texture UV sample"
     source_clue: str = ""
+    accent_hex: str | None = None
+    accent_pantone: PantoneMatch | None = None
+    accent_pct: float | None = None
 
     def __getitem__(self, key: str):
         return getattr(self, key)
@@ -58,28 +61,35 @@ def _finish_hint(roughness: float, metallic: float) -> str:
 
 def _component_material(label: str, roughness: float, has_normal_map: bool, metallic: float) -> tuple[str, str]:
     clue = label.lower().replace(" ", "_")
-    if metallic > 0.5 or "metal" in clue or "hardware" in clue:
+    if metallic > 0.5:
         return "metal hardware", "high"
     if any(token in clue for token in ("outsole", "tread", "rubber")):
-        return "textured rubber outsole", "high"
+        return "rubber", "high"
     if any(token in clue for token in ("midsole", "foam", "eva")):
-        return "cold pressed EVA foam", "high"
-    if any(token in clue for token in ("tongue", "vamp", "quarter", "mesh", "upper", "collar")):
-        material = "breathable polyester mesh" if has_normal_map or roughness >= 0.55 else "synthetic textile upper"
+        return "EVA foam", "high"
+    if any(token in clue for token in ("collar", "lining")):
+        return "lining textile", "medium"
+    if any(token in clue for token in ("lace", "shoelace")):
+        return "lace textile", "medium"
+    if any(token in clue for token in ("tongue", "vamp", "quarter", "mesh", "upper")):
+        material = "mesh textile" if has_normal_map or roughness >= 0.55 else "synthetic leather/suede"
         return material, "medium"
     if any(token in clue for token in ("eyestay", "overlay", "counter", "toe_cap", "toe", "heel_counter")):
-        material = "matte TPU reinforcement" if roughness < 0.5 else "synthetic pebble-grain leather reinforcement"
+        material = "TPU reinforcement" if roughness < 0.5 else "synthetic leather/suede"
         return material, "medium"
-    return "unknown synthetic or textile", "low"
+    return "unknown", "low"
 
 
 def _infer_material(roughness: float, has_normal_map: bool, metallic: float) -> str:
     if metallic > 0.5:
         return "metal hardware"
-    for rule, label in _MATERIAL_RULES:
-        if rule(roughness, has_normal_map):
-            return label
-    return "synthetic"
+    if has_normal_map:
+        return "mesh textile"
+    if roughness < 0.38:
+        return "TPU reinforcement"
+    if roughness > 0.75:
+        return "mesh textile"
+    return "synthetic leather/suede"
 
 
 def extract_zone_color(
@@ -97,22 +107,62 @@ def extract_zone_color(
     px = np.clip((uvs[:, 0] * w).astype(int), 0, w - 1)
     py = np.clip(((1 - uvs[:, 1]) * h).astype(int), 0, h - 1)  # flip Y
     pixels = arr[py, px].astype(float)
+    if pixels.shape[-1] == 4:
+        pixels = pixels[:, :3]
 
     if len(pixels) < 3:
         rgb = tuple(int(x) for x in pixels.mean(axis=0))
         hex_val = "#{:02X}{:02X}{:02X}".format(*rgb)
         return ZoneColor(hex=hex_val, rgb=rgb, pantone=nearest_pantone(rgb))
 
-    k = min(3, len(pixels))
+    # Shadow filtering: filter out pixels with brightness < 55
+    brightness = 0.299 * pixels[:, 0] + 0.587 * pixels[:, 1] + 0.114 * pixels[:, 2]
+    shadow_mask = brightness < 55.0
+    
+    # Keep shadow pixels only if they make up > 90% of the component area
+    if shadow_mask.sum() > len(pixels) * 0.90:
+        filtered_pixels = pixels
+    else:
+        filtered_pixels = pixels[~shadow_mask]
+
+    if len(filtered_pixels) < 3:
+        rgb = tuple(int(x) for x in pixels.mean(axis=0))
+        hex_val = "#{:02X}{:02X}{:02X}".format(*rgb)
+        return ZoneColor(hex=hex_val, rgb=rgb, pantone=nearest_pantone(rgb))
+
+    k = min(3, len(filtered_pixels))
     km = KMeans(n_clusters=k, random_state=seed, n_init=5)
-    km.fit(pixels)
-    # Dominant = largest cluster
+    km.fit(filtered_pixels)
     counts = np.bincount(km.labels_)
-    dominant_idx = counts.argmax()
-    center = km.cluster_centers_[dominant_idx].astype(int)
-    rgb = (int(center[0]), int(center[1]), int(center[2]))
-    hex_val = "#{:02X}{:02X}{:02X}".format(*rgb)
-    return ZoneColor(hex=hex_val, rgb=rgb, pantone=nearest_pantone(rgb))
+    
+    # Sort clusters by size
+    sorted_indices = np.argsort(-counts)
+    dom_idx = sorted_indices[0]
+    dom_center = km.cluster_centers_[dom_idx].astype(int)
+    dom_rgb = (int(dom_center[0]), int(dom_center[1]), int(dom_center[2]))
+    dom_hex = "#{:02X}{:02X}{:02X}".format(*dom_rgb)
+    dom_pantone = nearest_pantone(dom_rgb)
+    
+    # Create the ZoneColor with dominant color
+    zc = ZoneColor(hex=dom_hex, rgb=dom_rgb, pantone=dom_pantone)
+    
+    # Check for a distinct secondary accent color
+    from src.colorway.pantone import _delta_e_cie2000, _rgb_to_lab
+    dom_lab = _rgb_to_lab(*dom_rgb)
+    for idx in sorted_indices[1:]:
+        pct = counts[idx] / len(filtered_pixels) * 100
+        if pct >= 8.0:
+            center = km.cluster_centers_[idx].astype(int)
+            rgb = (int(center[0]), int(center[1]), int(center[2]))
+            lab = _rgb_to_lab(*rgb)
+            de = _delta_e_cie2000(dom_lab, lab)
+            if de > 12.0:
+                zc.accent_hex = "#{:02X}{:02X}{:02X}".format(*rgb)
+                zc.accent_pantone = nearest_pantone(rgb)
+                zc.accent_pct = float(pct)
+                break # Only extract the strongest accent
+                
+    return zc
 
 
 def extract_colorway(

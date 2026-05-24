@@ -122,10 +122,12 @@ def _clean_thinking(text: str) -> str:
 
 def _call(client, prompt: str) -> str:
     response = client.chat.completions.create(
-        model="qwen/qwen3-32b",
+        model="deepseek/deepseek-v4-flash",
         messages=[{"role": "user", "content": prompt}],
+        extra_body={"reasoning": {"enabled": True}},
+        max_tokens=4096,
     )
-    raw_content = response.choices[0].message.content
+    raw_content = response.choices[0].message.content or ""
     return _clean_thinking(raw_content)
 
 
@@ -136,18 +138,21 @@ def run_chain(
     colorway: dict[str, dict],
 ) -> ManufacturingData:
     use_llm = os.environ.get("USE_LLM", "true").lower() in ("true", "1", "yes")
-    api_key = os.environ.get("groq_api_key") or os.environ.get("GROQ_API_KEY")
+    api_key = os.environ.get("OPENROUTER_API_KEY")
 
     if not use_llm or not api_key:
         if not use_llm:
             print("  [INFO] USE_LLM set to false — using deterministic grounded manufacturing notes")
         else:
-            print("  [WARN] groq_api_key not set — using deterministic grounded manufacturing notes")
+            print("  [WARN] OPENROUTER_API_KEY not set — using deterministic grounded manufacturing notes")
         return _fallback_notes(model_name, component_list, dims, colorway)
 
-    from groq import Groq
+    from openai import OpenAI
     try:
-        client = Groq(api_key=api_key)
+        client = OpenAI(
+            base_url="https://openrouter.ai/api/v1",
+            api_key=api_key,
+        )
         start_total = perf_counter()
 
         print("  LLM Step 1/3: Generating BOM...")
@@ -174,11 +179,14 @@ def run_chain(
         total_time = perf_counter() - start_total
         print(f"  [PERF] Total LLM generation took {total_time:.2f}s")
 
+        if not bom_text.strip() or not assembly_text.strip() or not qa_text.strip():
+            raise ValueError("One or more LLM generated sections were empty or truncated.")
+
         return ManufacturingData(
             bom_text=bom_text,
             assembly_text=assembly_text,
             qa_text=qa_text,
-            model_used="qwen/qwen3-32b",
+            model_used="deepseek/deepseek-v4-flash",
             grounded=True,
         )
     except Exception as e:

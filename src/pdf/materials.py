@@ -33,6 +33,9 @@ class MaterialRow:
     texture_hint: str = ""
     confidence: str = "low"
     detection_method: str = "inferred"
+    accent_hex: str | None = None
+    accent_pantone: str | None = None
+    accent_pct: float | None = None
 
 
 @dataclass
@@ -44,17 +47,23 @@ class MaterialsData:
 
 def _composition_text(material: str) -> str:
     m = material.lower()
-    if "rubber" in m:
+    if m == "rubber":
         return "Abrasion rubber compound"
-    if "eva" in m or "foam" in m:
+    if m == "eva foam":
         return "Compression-molded foam carrier"
-    if "mesh" in m:
+    if m == "mesh textile":
         return "Polyester mesh textile"
-    if "pebble" in m or "synthetic leather" in m:
-        return "PU synthetic leather, thickness TBD"
-    if "tpu" in m:
-        return "TPU film/overlay"
-    if "metal" in m:
+    if m == "synthetic leather/suede":
+        return "PU synthetic leather / suede"
+    if m == "tpu reinforcement":
+        return "TPU reinforcement film/overlay"
+    if m == "lining textile":
+        return "Soft polyester collar lining"
+    if m == "lace textile":
+        return "Polyester braided shoelaces"
+    if m == "foam padding":
+        return "Collar/tongue open cell foam padding"
+    if m == "metal hardware":
         return "Metal hardware, plating TBD"
     return "Synthetic/textile composition to verify"
 
@@ -93,8 +102,11 @@ def build_materials_pdf(data: MaterialsData, out_path: Path) -> Path:
             swatch = Paragraph("■", ParagraphStyle("sw", fontName="Helvetica", fontSize=20,
                                textColor=BRAND_DARK))
         rgb_text = f"RGB {row.rgb}" if row.rgb else ""
+        accent_text = ""
+        if row.accent_hex and row.accent_pantone:
+            accent_text = f"<br/><font size='6' color='#FF6600'><b>Accent: {row.accent_pantone}</b> ({row.accent_hex}, {row.accent_pct:.0f}%)</font>"
         color_info = Paragraph(
-            f"<b>{row.pantone}</b><br/><font size='7'>{row.hex_color}</font><br/><font size='7'>{rgb_text}</font>",
+            f"<b>{row.pantone}</b><br/><font size='7'>{row.hex_color}</font><br/><font size='7'>{rgb_text}</font>{accent_text}",
             body,
         )
         source = Paragraph(f"<b>{row.component}</b><br/><font size='7'>mesh clue: {row.source_clue or 'zone heuristic'}</font>", body)

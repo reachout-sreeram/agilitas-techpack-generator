@@ -8,7 +8,7 @@ from reportlab.lib.units import mm
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, HRFlowable, Table, TableStyle, Flowable
+    SimpleDocTemplate, Paragraph, Spacer, HRFlowable, Table, TableStyle, Flowable, KeepTogether
 )
 
 from src.pdf.base import (
@@ -172,6 +172,47 @@ def parse_markdown_to_flowables(text: str, body_style, head_style, list_style, c
     return flowables
 
 
+def group_flowables(flowables: list[Flowable]) -> list[Flowable]:
+    def is_heading(f: Flowable) -> bool:
+        return (isinstance(f, Paragraph) and 
+                (f.style.name.startswith("h_") or f.style.name == "head"))
+
+    def is_content(f: Flowable) -> bool:
+        return (isinstance(f, (Paragraph, Table)) and not is_heading(f))
+
+    grouped = []
+    i = 0
+    n = len(flowables)
+    while i < n:
+        # 1. Heading + HRFlowable + Content (e.g. Table or Paragraph list item)
+        if (i + 2 < n and 
+            is_heading(flowables[i]) and 
+            isinstance(flowables[i+1], HRFlowable) and 
+            is_content(flowables[i+2])):
+            
+            grouped.append(KeepTogether([flowables[i], flowables[i+1], flowables[i+2]]))
+            i += 3
+        # 2. Heading + Content
+        elif (i + 1 < n and 
+              is_heading(flowables[i]) and 
+              is_content(flowables[i+1])):
+            
+            grouped.append(KeepTogether([flowables[i], flowables[i+1]]))
+            i += 2
+        # 3. Data Table on its own (keep multi-row tables together)
+        elif isinstance(flowables[i], Table):
+            num_rows = len(flowables[i]._cellvalues) if hasattr(flowables[i], "_cellvalues") else 1
+            if num_rows > 1:
+                grouped.append(KeepTogether([flowables[i]]))
+            else:
+                grouped.append(flowables[i])
+            i += 1
+        else:
+            grouped.append(flowables[i])
+            i += 1
+    return grouped
+
+
 def build_manufacturing_pdf(data: ManufacturingData, model_name: str, date: str, out_path: Path) -> Path:
     doc = SimpleDocTemplate(
         str(out_path), pagesize=A4,
@@ -212,12 +253,12 @@ def build_manufacturing_pdf(data: ManufacturingData, model_name: str, date: str,
     ]:
         story.append(Spacer(1, 2*mm))
         story.append(Paragraph(section_title, head))
-        story.append(HRFlowable(width="100%", thickness=0.3, color=MID_GRAY))
-        story.append(Spacer(1, 2*mm))
+        story.append(HRFlowable(width="100%", thickness=0.3, color=MID_GRAY, spaceAfter=2*mm))
 
         flowables = parse_markdown_to_flowables(text, body, head, list_s, cell)
         story.extend(flowables)
 
+    story = group_flowables(story)
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
     print(f"  Built: {out_path.name}")
     return out_path
