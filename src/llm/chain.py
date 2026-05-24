@@ -3,7 +3,9 @@ import os
 from dataclasses import dataclass
 from time import perf_counter
 
-from src.llm.prompts import format_bom_prompt, format_assembly_prompt, format_qa_prompt
+from src.llm.prompts import (
+    format_bom_prompt, format_assembly_prompt, format_qa_prompt, format_manufacturing_prompt
+)
 
 
 @dataclass
@@ -120,15 +122,62 @@ def _clean_thinking(text: str) -> str:
     return text.strip()
 
 
-def _call(client, prompt: str) -> str:
-    response = client.chat.completions.create(
-        model="deepseek/deepseek-v4-flash",
-        messages=[{"role": "user", "content": prompt}],
-        extra_body={"reasoning": {"enabled": True}},
-        max_tokens=4096,
-    )
+def _call(client, prompt: str, model: str, use_reasoning: bool) -> str:
+    kwargs = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": 8192,
+    }
+    if use_reasoning:
+        kwargs["extra_body"] = {"reasoning": {"enabled": True}}
+    
+    response = client.chat.completions.create(**kwargs)
     raw_content = response.choices[0].message.content or ""
     return _clean_thinking(raw_content)
+
+
+def parse_sections(text: str) -> tuple[str, str, str]:
+    lines = text.split("\n")
+    bom_lines = []
+    assembly_lines = []
+    qa_lines = []
+
+    current_section = 0  # 0: before/in BOM, 1: Assembly, 2: QA
+
+    for line in lines:
+        stripped = line.strip()
+        # Look for level 2 headings: starts with "##" but not "###"
+        if stripped.startswith("##") and not stripped.startswith("###"):
+            lower_head = stripped.lower()
+            if "material" in lower_head or "bom" in lower_head or "basis" in lower_head:
+                current_section = 1
+                continue
+            elif "construction" in lower_head or "assembly" in lower_head or "stitching" in lower_head:
+                current_section = 2
+                continue
+            elif "qa" in lower_head or "quality" in lower_head or "checklist" in lower_head or "assurance" in lower_head or "criteria" in lower_head:
+                current_section = 3
+                continue
+
+        # Append line to the correct section
+        if current_section == 1:
+            bom_lines.append(line)
+        elif current_section == 2:
+            assembly_lines.append(line)
+        elif current_section == 3:
+            qa_lines.append(line)
+
+    bom_text = "\n".join(bom_lines).strip()
+    assembly_text = "\n".join(assembly_lines).strip()
+    qa_text = "\n".join(qa_lines).strip()
+
+    if not bom_text or not assembly_text or not qa_text:
+        raise ValueError(
+            f"Could not parse sections robustly. "
+            f"BOM empty: {not bom_text}, Assembly empty: {not assembly_text}, QA empty: {not qa_text}"
+        )
+
+    return bom_text, assembly_text, qa_text
 
 
 def run_chain(
@@ -139,6 +188,8 @@ def run_chain(
 ) -> ManufacturingData:
     use_llm = os.environ.get("USE_LLM", "true").lower() in ("true", "1", "yes")
     api_key = os.environ.get("OPENROUTER_API_KEY")
+    model = os.environ.get("OPENROUTER_MODEL", "deepseek/deepseek-v4-flash")
+    use_reasoning = os.environ.get("OPENROUTER_REASONING", "false").lower() in ("true", "1", "yes")
 
     if not use_llm or not api_key:
         if not use_llm:
@@ -155,26 +206,15 @@ def run_chain(
         )
         start_total = perf_counter()
 
-        print("  LLM Step 1/3: Generating BOM...")
-        bom_prompt = format_bom_prompt(model_name, component_list, dims, colorway)
+        print(f"  LLM ({model}): Generating complete manufacturing specification...")
+        mfg_prompt = format_manufacturing_prompt(model_name, component_list, dims, colorway)
         t0 = perf_counter()
-        bom_text = _call(client, bom_prompt)
+        full_text = _call(client, mfg_prompt, model=model, use_reasoning=use_reasoning)
         t1 = perf_counter()
-        print(f"  [PERF] Step 1 BOM took {t1 - t0:.2f}s")
+        print(f"  [PERF] LLM call took {t1 - t0:.2f}s")
 
-        print("  LLM Step 2/3: Generating assembly + stitch specs...")
-        assembly_prompt = format_assembly_prompt(bom_text, dims)
-        t0 = perf_counter()
-        assembly_text = _call(client, assembly_prompt)
-        t1 = perf_counter()
-        print(f"  [PERF] Step 2 Assembly took {t1 - t0:.2f}s")
-
-        print("  LLM Step 3/3: Generating QA criteria...")
-        qa_prompt = format_qa_prompt(bom_text, assembly_text, dims)
-        t0 = perf_counter()
-        qa_text = _call(client, qa_prompt)
-        t1 = perf_counter()
-        print(f"  [PERF] Step 3 QA took {t1 - t0:.2f}s")
+        # Parse sections
+        bom_text, assembly_text, qa_text = parse_sections(full_text)
 
         total_time = perf_counter() - start_total
         print(f"  [PERF] Total LLM generation took {total_time:.2f}s")
@@ -186,7 +226,7 @@ def run_chain(
             bom_text=bom_text,
             assembly_text=assembly_text,
             qa_text=qa_text,
-            model_used="deepseek/deepseek-v4-flash",
+            model_used=model,
             grounded=True,
         )
     except Exception as e:

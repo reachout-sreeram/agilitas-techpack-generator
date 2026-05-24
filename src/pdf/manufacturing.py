@@ -40,6 +40,10 @@ def parse_markdown_table(lines: list[str]) -> tuple[list[list[str]], int]:
 
 
 def parse_markdown_to_flowables(text: str, body_style, head_style, list_style, cell_style) -> list[Flowable]:
+    # Preprocess markdown bold/italic into HTML tags for ReportLab Paragraph compatibility
+    text = re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"\*(.*?)\*", r"<i>\1</i>", text)
+
     flowables = []
     lines = text.split("\n")
     i = 0
