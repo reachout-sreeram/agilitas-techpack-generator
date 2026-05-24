@@ -1,30 +1,43 @@
 # Footwear TechPack Generator V2
 
-Generates shortlist-ready footwear TechPack PDFs from a `.glb` shoe model.
-
 ## Setup
 
 ```bash
-conda create -n techpack python=3.11 -y
-conda activate techpack
-pip install -r requirements.txt
+uv sync
+uv run playwright install chromium
 ```
 
 ## Run
 
 ```bash
-python -m src.pipeline \
+uv run python -m src.pipeline \
   --glb path/to/shoe.glb \
   --output ./output \
   --renders-dir ./renders \
   --model-name "Shoe Name" \
-  --reference-length-mm 280 \
-  --seed 42
+  --date 2026-05-24
 ```
 
-Set `groq_api_key` for optional LLM manufacturing specs. Without it, the generator produces deterministic grounded fallback notes from extracted components, materials, colors, and mesh measurements.
+Set `OPENROUTER_API_KEY` for optional LLM manufacturing specs through OpenRouter. Without it, or when `USE_LLM=false`, the generator produces deterministic grounded fallback notes from extracted components, materials, colors, and mesh measurements.
 
 ## Output
+
+Sample inputs and generated TechPack outputs are included in this repo:
+
+- [Input GLB files](input_data/)
+- [Provided sample input GLB](input_data/shoe.glb)
+- [Nike research/evaluation input GLB](input_data/nike.glb)
+- [All generated TechPack outputs](techpack_outputs/)
+- [Provided New Balance sample output folder](techpack_outputs/given_sample%28new%20balance%29/)
+- [Nike research/evaluation output folder](techpack_outputs/nike/)
+
+### New Balance Sample Preview
+
+[![New Balance TechPack PDF preview](techpack_outputs/given_sample%28new%20balance%29/preview.png)](techpack_outputs/given_sample%28new%20balance%29/00_TECHPACK_COMPLETE.pdf)
+
+[Open the complete New Balance TechPack PDF](techpack_outputs/given_sample%28new%20balance%29/00_TECHPACK_COMPLETE.pdf)
+
+The New Balance sample is the provided reference/sample output. The Nike output is an additional research/evaluation run used to check how well the generator performs on another shoe model.
 
 ```
 output/
@@ -44,12 +57,17 @@ output/
 
 | Variable | Default | Description |
 |---|---|---|
-| `groq_api_key` | none | Required for Cap 5 LLM specs |
+| `USE_LLM` | `true` | Set to `false` to skip LLM generation and use deterministic grounded manufacturing notes |
+| `OPENROUTER_API_KEY` | none | Required for optional OpenRouter-backed Cap 5 LLM specs |
+| `OPENROUTER_MODEL` | `deepseek/deepseek-v4-flash` | OpenRouter model ID used for manufacturing specs |
+| `OPENROUTER_REASONING` | `false` | Set to `true` to request reasoning support from compatible OpenRouter models |
+
+Environment variables are loaded from `local.env` when present. A sample deployment env file is available at [deploy.env](deploy.env).
 
 ## Tests
 
 ```bash
-python -m pytest tests/ -v
+uv run pytest tests/ -v
 ```
 
 ## Capabilities

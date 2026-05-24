@@ -17,7 +17,7 @@ class ManufacturingData:
     grounded: bool
 
 
-_PLACEHOLDER = "[API key required — set groq_api_key to generate specifications]"
+_PLACEHOLDER = "[API key required — set OPENROUTER_API_KEY to generate specifications]"
 
 
 def _display_dim(value) -> str:
